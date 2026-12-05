@@ -429,7 +429,7 @@
       return;
     }
 
-    showMatchmaking('Đang tìm đối thủ…', 'Giữ màn hình này mở. Bạn sẽ vào trận ngay khi có người chơi.', true);
+    showMatchmaking('Đang tìm đối thủ…', 'Giữ màn hình mở nhé. Máy chủ miễn phí có thể ngủ khi vắng người, nên lần kết nối đầu tiên đôi khi mất khoảng 50 giây.', true);
     let socket;
     try {
       socket = new WebSocket(url);

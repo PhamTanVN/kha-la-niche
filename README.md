@@ -1,15 +1,18 @@
 # Khá Là Niche
 
-Trò chơi chạy tĩnh trên GitHub Pages. Chế độ Puffer 1v1 dùng thêm máy chủ WebSocket riêng; GitHub Pages không chạy được máy chủ ghép trận.
+Trò chơi chạy tĩnh trên [GitHub Pages](https://phamtanvn.github.io/kha-la-niche/). Puffer Party 1v1 ghép người chơi qua máy chủ WebSocket trên Render tại `wss://kln-puffer-match.onrender.com`.
 
-## Triển khai
+## Hạ tầng đang chạy
 
-1. Tạo một repository GitHub, đẩy các tệp dự án lên nhánh `main`.
-2. Trong **Settings → Pages**, đặt nguồn triển khai là **GitHub Actions**. Workflow `.github/workflows/pages.yml` sẽ đăng trang sau mỗi lần cập nhật nhánh `main`.
-3. Trên Render, tạo một Blueprint từ repository này. Render sẽ dùng `render.yaml` để triển khai máy chủ WebSocket `kln-puffer-match`.
-4. Nếu Render cấp tên miền khác, cập nhật URL `wss://...` trong `match-config.js`, rồi đẩy thay đổi lên GitHub.
+- GitHub Actions tự triển khai trang sau mỗi lần cập nhật nhánh `main`.
+- Render Free có thể tạm ngừng dịch vụ khi vắng hoạt động; lần kết nối đầu sau đó có thể mất khoảng 50 giây.
 
-Render Free có thể tạm ngừng dịch vụ khi không có hoạt động; trận đầu sau thời gian nghỉ có thể cần chờ máy chủ khởi động.
+## Triển khai lại
+
+1. Tạo một repository GitHub và đẩy mã lên nhánh `main`.
+2. Trong **Settings → Pages**, chọn nguồn **GitHub Actions**.
+3. Tạo Blueprint trên Render từ repository; cấu hình trong `render.yaml` sẽ tạo máy chủ `kln-puffer-match`.
+4. Nếu Render cấp tên miền khác, cập nhật URL WebSocket trong `match-config.js`.
 
 ## Puffer 1v1
 
