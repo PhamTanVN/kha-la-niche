@@ -114,6 +114,22 @@ function restartAnimation(element, className) {
 // ---------- Âm thanh bíp bíp kiểu retro ----------
 let audioCtx = null;
 let muted = false;
+const backgroundMusic = new Audio('tan.mp3');
+backgroundMusic.loop = true;
+backgroundMusic.preload = 'none';
+backgroundMusic.volume = 0.22;
+
+function playBackgroundMusic() {
+  if (muted || !backgroundMusic.paused) return;
+  backgroundMusic.play().catch(error => {
+    if (error.name !== 'AbortError') {
+      console.error('Không thể phát nhạc nền:', error);
+    }
+  });
+}
+
+document.addEventListener('pointerdown', playBackgroundMusic, { once: true });
+document.addEventListener('keydown', playBackgroundMusic, { once: true });
 
 function beep(freq, duration = 0.09, type = 'square', volume = 0.06) {
   if (muted) return;
@@ -144,6 +160,8 @@ function updateMuteIcon() {
 muteBtn.onclick = () => {
   muted = !muted;
   updateMuteIcon();
+  if (muted) backgroundMusic.pause();
+  else playBackgroundMusic();
   beep(520, 0.07);
 };
 updateMuteIcon();

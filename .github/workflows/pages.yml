@@ -26,7 +26,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p dist
-          cp index.html style.css data.js data-adapter.js api.js match-config.js pixel.js app.js dist/
+          cp index.html style.css data.js data-adapter.js api.js match-config.js pixel.js app.js tan.mp3 dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
