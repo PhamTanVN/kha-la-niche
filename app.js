@@ -126,6 +126,64 @@
     };
   }
 
+  function findAnswerSuggestions(promptObj, raw) {
+    const input = norm(raw);
+    if (input.length < 4) return [];
+
+    const aliases = new Map();
+    const tiers = ['p', 't', 's', 'r', 'd', 'k'];
+    for (const tierKey of tiers) {
+      if (!promptObj[tierKey]) continue;
+      for (const group of promptObj[tierKey].split(',')) {
+        const [canonical, ...alternates] = group.split('=').map(value => value.trim()).filter(Boolean);
+        for (const label of [canonical, ...alternates]) {
+          const key = norm(label);
+          if (key.length < 4) continue;
+          if (!aliases.has(key)) aliases.set(key, { canonical, label });
+          else if (aliases.get(key).canonical !== canonical) aliases.get(key).canonical = null;
+        }
+      }
+    }
+
+    if (aliases.has(input)) return [];
+
+    function editDistance(left, right) {
+      let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+      for (let i = 1; i <= left.length; i++) {
+        const current = [i];
+        for (let j = 1; j <= right.length; j++) {
+          current[j] = Math.min(
+            current[j - 1] + 1,
+            previous[j] + 1,
+            previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1)
+          );
+        }
+        previous = current;
+      }
+      return previous[right.length];
+    }
+
+    const prefixes = new Map();
+    for (const [candidate, answer] of aliases) {
+      if (!answer.canonical) continue;
+      if (candidate.startsWith(input)) prefixes.set(answer.canonical, answer.label);
+    }
+    if (prefixes.size) return Array.from(prefixes.values()).slice(0, 3);
+
+    const nearMatches = [];
+    for (const [candidate, answer] of aliases) {
+      if (!answer.canonical) continue;
+      const maxDistance = Math.min(3, Math.max(1, Math.floor(Math.max(input.length, candidate.length) * 0.18)));
+      if (Math.abs(input.length - candidate.length) > maxDistance) continue;
+      const distance = editDistance(input, candidate);
+      if (distance > maxDistance) continue;
+      nearMatches.push({ ...answer, distance });
+    }
+
+    nearMatches.sort((a, b) => a.distance - b.distance);
+    return [...new Map(nearMatches.map(answer => [answer.canonical, answer.label])).values()].slice(0, 3);
+  }
+
   // Game state
   const ROUND_SEC = 25;
   const TOTAL_Q = 7;
@@ -677,7 +735,7 @@
     if (state.idx > 0) state.targetY += QUESTION_STRIDE;
     renderDots();
     rej.textContent = '';
-    rej.classList.remove('ask', 'go2');
+    rej.classList.remove('ask', 'go2', 'suggesting');
     answerInput.value = '';
     goBtn.disabled = false;
 
@@ -729,7 +787,14 @@
       beep(200, 0.08);
       return;
     }
-    if (!buildMatcher(state.questions[state.idx])(val)) {
+    const question = state.questions[state.idx];
+    if (!buildMatcher(question)(val)) {
+      if (findAnswerSuggestions(question, val).length) {
+        showAnswerSuggestions(question, val);
+        answerInput.focus();
+        beep(200, 0.08);
+        return;
+      }
       showAnswerFeedback('Chưa có nhiều tiếng vọng cho đáp án này. Thử nhập đáp án khác nhé!', true);
       answerInput.value = '';
       answerInput.focus();
@@ -740,7 +805,44 @@
     resolveAnswer(val);
   };
 
+  answerInput.addEventListener('input', () => {
+    if (state.phase !== 'answering') return;
+    const question = state.questions[state.idx];
+    const value = answerInput.value.trim();
+    if (!question || !value || buildMatcher(question)(value)) {
+      clearAnswerSuggestions();
+      return;
+    }
+    showAnswerSuggestions(question, value);
+  });
+
+  function clearAnswerSuggestions() {
+    rej.replaceChildren();
+    rej.classList.remove('ask', 'go2', 'suggesting');
+  }
+
+  function showAnswerSuggestions(question, raw) {
+    const suggestions = findAnswerSuggestions(question, raw);
+    rej.replaceChildren();
+    rej.classList.remove('go2');
+    rej.classList.toggle('ask', suggestions.length > 0);
+    rej.classList.toggle('suggesting', suggestions.length > 0);
+    for (const suggestion of suggestions) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'answer-suggestion';
+      option.textContent = `Có phải ý bạn là “${suggestion}” không?`;
+      option.addEventListener('click', () => {
+        answerInput.value = suggestion;
+        answerInput.dispatchEvent(new Event('input', { bubbles: true }));
+        answerInput.focus();
+      });
+      rej.appendChild(option);
+    }
+  }
+
   function showAnswerFeedback(message, ask = false) {
+    rej.classList.remove('suggesting');
     rej.textContent = message;
     rej.classList.toggle('ask', ask);
     rej.classList.remove('go2'); void rej.offsetWidth; rej.classList.add('go2');
@@ -748,7 +850,7 @@
 
   function resolveAnswer(raw) {
     rej.textContent = '';
-    rej.classList.remove('ask', 'go2');
+    rej.classList.remove('ask', 'go2', 'suggesting');
     setPhase('result');
     edge.classList.remove('on');
     sonar.classList.remove('hot');
