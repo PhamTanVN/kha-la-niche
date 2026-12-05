@@ -130,6 +130,7 @@ function playBackgroundMusic() {
 
 document.addEventListener('pointerdown', playBackgroundMusic, { once: true });
 document.addEventListener('keydown', playBackgroundMusic, { once: true });
+playBackgroundMusic();
 
 function beep(freq, duration = 0.09, type = 'square', volume = 0.06) {
   if (muted) return;
