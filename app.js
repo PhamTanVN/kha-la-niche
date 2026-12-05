@@ -13,6 +13,7 @@
   const sea = $('sea'), fore = $('fore'), floorCanvas = $('floor');
   const depthEl = $('depth'), scoreEl = $('score'), dotsEl = $('dots'), cntEl = $('cnt');
   const pet = $('pet'), petImg = $('petimg'), blub = $('blub'), muteBtn = $('mute');
+  const depthGauge = $('depthGauge'), milestone = $('milestone');
   const ui = $('ui'), rej = $('rej'), form = $('form'), answerInput = $('answer');
   const digits = $('digits'), fuse = $('fuse'), sonar = $('sonar'), goBtn = $('go');
   const dim = $('dim'), edge = $('edge'), crt = $('crt');
@@ -207,7 +208,43 @@
   const QUESTION_STRIDE = 440;
 
   function depthToTravel(depth) {
-    return Math.round(360 * Math.pow(depth / 3500, 0.42));
+    return Math.round(1600 * Math.pow(depth / 3500, 0.42));
+  }
+
+  const maxMarkerTravel = depthToTravel(MARKER_DEPTHS[MARKER_DEPTHS.length - 1]);
+  depthGauge.innerHTML = '<div class="rail"></div>' +
+    MARKER_DEPTHS.map(depth => {
+      const tier = Object.values(TIERS).find(item => item.depth === depth);
+      const top = depthToTravel(depth) / maxMarkerTravel * 100;
+      return `<i class="tick" data-depth="${depth}" style="top:${top}%;--tc:${tier.color}"></i>`;
+    }).join('') +
+    '<div class="dot"></div>';
+  const gaugeDot = depthGauge.querySelector('.dot');
+  const gaugeTicks = depthGauge.querySelectorAll('.tick');
+
+  function updateDiveProgress(depth) {
+    const travel = depthToTravel(depth);
+    gaugeDot.style.top = `${travel / maxMarkerTravel * 100}%`;
+    gaugeTicks.forEach(tick => tick.classList.toggle('passed', Number(tick.dataset.depth) <= depth));
+  }
+
+  function resetDiveProgress() {
+    updateDiveProgress(0);
+    milestone.classList.remove('show');
+    milestone.replaceChildren();
+  }
+
+  function showMilestone(tier) {
+    milestone.style.setProperty('--mc', tier.color);
+    milestone.replaceChildren();
+    const emoji = document.createElement('span');
+    emoji.textContent = tier.emo;
+    const label = document.createElement('span');
+    label.textContent = `${tier.depth.toLocaleString('vi-VN')}m · ${tier.name}`;
+    milestone.append(emoji, label);
+    milestone.classList.remove('show');
+    void milestone.offsetWidth;
+    milestone.classList.add('show');
   }
 
   // Pet shrimp position & poke
@@ -234,20 +271,16 @@
     vista.className = 'vn-vista';
     vista.setAttribute('aria-hidden', 'true');
     vista.innerHTML = `
-      <div class="flag-pole">
-        <i class="pole"></i>
-        <i class="vietnam-flag"><b>★</b></i>
-      </div>
       <div class="island island-left"><i></i><i></i><i></i></div>
       <div class="island island-right"><i></i><i></i></div>
       <div class="fishing-boat boat-left">
-        <i class="boat-mast"></i>
+        <i class="boat-mast"><i class="boat-flag"><b>★</b></i></i>
         <i class="boat-cabin"></i>
         <i class="boat-hull"></i>
         <i class="boat-net"></i>
       </div>
       <div class="fishing-boat boat-right">
-        <i class="boat-mast"></i>
+        <i class="boat-mast"><i class="boat-flag"><b>★</b></i></i>
         <i class="boat-cabin"></i>
         <i class="boat-hull"></i>
         <i class="boat-net"></i>
@@ -325,6 +358,13 @@
   let bubbles = Array.from({ length: 45 }, () => ({
     x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 3, sp: 0.0004 + Math.random() * 0.001
   }));
+  const diveStreaks = Array.from({ length: 22 }, () => ({
+    x: Math.random(),
+    y: Math.random() * window.innerHeight,
+    length: 18 + Math.random() * 54,
+    width: 1 + Math.random()
+  }));
+  let divePulse = 0;
 
   function resize() {
     sea.width = fore.width = window.innerWidth;
@@ -346,22 +386,54 @@
   })();
 
   function animLoop() {
+    const previousCameraY = state.cameraY;
     state.cameraY += (state.targetY - state.cameraY) * 0.08;
+    const cameraSpeed = Math.max(0, state.cameraY - previousCameraY);
+    divePulse *= 0.9;
     world.style.transform = `translateY(${-state.cameraY}px)`;
 
     const w = sea.width, h = sea.height;
     const dRatio = Math.min(1, state.depth / Math.max(1, state.questions.length * 3500));
     if (state.phase === 'intro') {
       const sky = sCtx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#dcebed');
-      sky.addColorStop(0.38, '#91bcc7');
-      sky.addColorStop(0.42, '#4d7d92');
-      sky.addColorStop(0.43, '#1a3b55');
+      sky.addColorStop(0, '#483047');
+      sky.addColorStop(0.2, '#875067');
+      sky.addColorStop(0.32, '#d37368');
+      sky.addColorStop(0.385, '#f3a06f');
+      sky.addColorStop(0.405, '#ffd08a');
+      sky.addColorStop(0.412, '#344f5c');
+      sky.addColorStop(0.43, '#173847');
+      sky.addColorStop(0.6, '#0b2936');
       sky.addColorStop(1, '#050a14');
       sCtx.fillStyle = sky;
       sCtx.fillRect(0, 0, w, h);
-      sCtx.fillStyle = 'rgba(230,247,248,.58)';
-      sCtx.fillRect(0, Math.floor(h * 0.405), w, 2);
+      const horizonY = h * 0.405;
+      const sunX = w * 0.5;
+      const sunY = h * 0.39;
+      const glow = sCtx.createRadialGradient(sunX, sunY, 0, sunX, sunY, Math.max(w, h) * 0.3);
+      glow.addColorStop(0, 'rgba(255,214,145,.48)');
+      glow.addColorStop(0.35, 'rgba(255,154,103,.2)');
+      glow.addColorStop(1, 'rgba(255,154,103,0)');
+      sCtx.fillStyle = glow;
+      sCtx.fillRect(0, 0, w, horizonY);
+      const sunRadius = Math.min(w * 0.105, h * 0.095);
+      const sun = sCtx.createRadialGradient(sunX - sunRadius * 0.25, sunY - sunRadius * 0.3, 0, sunX, sunY, sunRadius);
+      sun.addColorStop(0, '#fff3c7');
+      sun.addColorStop(0.72, '#ffd18a');
+      sun.addColorStop(1, '#ff9b67');
+      sCtx.save();
+      sCtx.beginPath();
+      sCtx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+      sCtx.clip();
+      sCtx.fillStyle = sun;
+      sCtx.fillRect(sunX - sunRadius, sunY - sunRadius, sunRadius * 2, sunRadius * 2);
+      sCtx.fillStyle = 'rgba(190,72,88,.34)';
+      for (const band of [-0.3, -0.06, 0.18, 0.42]) {
+        sCtx.fillRect(sunX - sunRadius, sunY + sunRadius * band, sunRadius * 2, Math.max(2, sunRadius * 0.035));
+      }
+      sCtx.restore();
+      sCtx.fillStyle = 'rgba(255,213,147,.72)';
+      sCtx.fillRect(0, Math.floor(horizonY), w, 2);
     } else {
       const g = sCtx.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, dRatio < 0.3 ? '#08203e' : dRatio < 0.7 ? '#051226' : '#02060f');
@@ -371,6 +443,20 @@
     }
 
     fCtx.clearRect(0, 0, w, h);
+    const diveSpeed = Math.min(1, Math.max(divePulse, cameraSpeed / 28));
+    if (diveSpeed > 0.03) {
+      fCtx.fillStyle = `rgba(190,235,255,${0.12 + diveSpeed * 0.3})`;
+      for (const streak of diveStreaks) {
+        streak.y -= cameraSpeed * (1.2 + diveSpeed);
+        if (streak.y < -streak.length) streak.y = h + Math.random() * 100;
+        fCtx.fillRect(
+          Math.floor(streak.x * w),
+          Math.floor(streak.y),
+          Math.max(1, Math.round(streak.width * diveSpeed)),
+          Math.max(2, Math.round(streak.length * diveSpeed))
+        );
+      }
+    }
     fCtx.fillStyle = dRatio > 0.5 ? 'rgba(157,123,255,0.45)' : 'rgba(77,227,255,0.35)';
     for (const b of bubbles) {
       b.y -= b.sp;
@@ -401,25 +487,15 @@
     ui.innerHTML = `
       <div class="intro">
         <div class="intro-shell">
-          <div class="menu-brand">
-            <div class="krillion-word">THẾ GIỚI DƯỚI ĐÁY BIỂN</div>
-            <div class="menu-name">KHÁ LÀ NICHE</div>
-            <div class="menu-lead">Đáp án càng hiếm, cú lặn càng sâu.</div>
+          <button class="btn begin start-daily" id="startDaily" type="button">
+            <b>THỬ THÁCH HÔM NAY</b>
+            <small>7 câu · bộ câu hỏi trong ngày</small>
+          </button>
+          <div class="meta">
+            <button class="quiet" id="freeDive" type="button">∞ LẶN TỰ DO</button>
+            <button class="quiet" id="pickTopic" type="button">▦ CHỌN CHỦ ĐỀ</button>
           </div>
-          <div class="mode-label">CHỌN CHUYẾN LẶN</div>
-          <div class="mode-grid">
-            <button class="mode-card active" id="startDaily" type="button">
-              <span class="mode-arrow">↓</span>
-              <b>THỬ THÁCH HÔM NAY</b>
-              <small>7 câu · bộ câu hỏi trong ngày</small>
-            </button>
-            <button class="mode-card" id="freeDive" type="button">
-              <span class="mode-arrow">∞</span>
-              <b>LẶN TỰ DO</b>
-              <small>Chơi một mình</small>
-            </button>
-          </div>
-          <button class="mode-card puffer-entry" id="pufferParty" type="button">
+          <button class="party-card puffer-entry" id="pufferParty" type="button">
             <span class="puffer-bubble">🫧</span>
             <span class="puffer-copy">
               <b>PUFFER PARTY · 1V1</b>
@@ -428,7 +504,6 @@
             <span class="puffer-arrow">→</span>
           </button>
           <div class="menu-utility">
-            <button class="utility-card" id="pickTopic" type="button"><span>▦</span><b>CHỦ ĐỀ</b></button>
             <button class="utility-card" id="showHistory" type="button"><span>◷</span><b>LỊCH SỬ</b></button>
             <button class="utility-card" id="openRules" type="button"><span>?</span><b>LUẬT</b></button>
             <button class="utility-card" id="openAbout" type="button"><span>ⓘ</span><b>GIỚI THIỆU</b></button>
@@ -736,6 +811,7 @@
     renderDots();
     rej.textContent = '';
     rej.classList.remove('ask', 'go2', 'suggesting');
+    resetDiveProgress();
     answerInput.value = '';
     goBtn.disabled = false;
 
@@ -863,6 +939,7 @@
     state.score += tier.pts;
     state.depth += tier.depth;
     if (tier.key !== 'miss') {
+      divePulse = 1;
       const desiredY = petY + depthToTravel(tier.depth);
       const safeY = Math.min(window.innerHeight * 0.72, window.innerHeight - 105);
       const cameraCatchUp = Math.max(0, desiredY - safeY);
@@ -877,6 +954,8 @@
         mark.classList.toggle('reached', depth <= tier.depth);
         mark.classList.toggle('landed-on', depth === tier.depth);
       });
+      updateDiveProgress(tier.depth);
+      showMilestone(tier);
     }
     state.results.push({
       q: q.q,
